@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: churnpulse-postgres
+    environment:
+      POSTGRES_DB: churnpulse
+      POSTGRES_USER: churnpulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-churnpulse_dev_pw}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/postgres/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./sql/postgres/002_marts.sql:/docker-entrypoint-initdb.d/002_marts.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U churnpulse -d churnpulse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    container_name: churnpulse-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      CHURNPULSE_DB_BACKEND: postgres
+      CHURNPULSE_DATABASE_URL: postgresql+psycopg://churnpulse:${POSTGRES_PASSWORD:-churnpulse_dev_pw}@postgres:5432/churnpulse
+      CHURNPULSE_SEED: ${CHURNPULSE_SEED:-20260417}
+      CHURNPULSE_CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    container_name: churnpulse-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
