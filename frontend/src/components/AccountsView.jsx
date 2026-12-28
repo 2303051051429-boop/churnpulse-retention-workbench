@@ -41,6 +41,21 @@ export default function AccountsView({
     }));
   };
 
+  const handleExportCsv = (e) => {
+    if (!api.isSnapshotMode()) return;
+    e.preventDefault();
+    const rows = data?.items || [];
+    if (!rows.length) return;
+    const cols = ["account_id", "account_name", "tier", "region", "csm_owner", "current_arr", "seat_utilization", "recent_dpd_max", "churn_30d", "churn_90d", "churn_180d", "uplift_t", "quadrant", "recommended_channel", "est_arr_saved"];
+    const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => JSON.stringify(r[c] ?? "")).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "churnpulse_priority_accounts.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const totalPages = data ? Math.max(1, Math.ceil(data.total / filters.page_size)) : 1;
 
   return (
@@ -86,6 +101,7 @@ export default function AccountsView({
             <a
               className="btn sm"
               href={`/api/export/accounts.csv?status=${encodeURIComponent(filters.status)}&quadrant=${encodeURIComponent(filters.quadrant)}`}
+              onClick={handleExportCsv}
               style={{ textDecoration: "none" }}
             >
               <Download size={13} /> Export CSV

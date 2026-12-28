@@ -39,7 +39,7 @@ export default function App() {
   const loadSnapshot = useCallback(() => {
     api.health().then((h) => {
       setHealth(h);
-      setStreamEnabled(h.stream_enabled);
+      setStreamEnabled(Boolean(h.stream_enabled));
     });
     api.overview().then(setOverview);
     api.recentTelemetry(20).then((r) => setEvents(r.items || []));
@@ -49,8 +49,9 @@ export default function App() {
     loadSnapshot();
   }, [loadSnapshot]);
 
-  // Connect live SSE telemetry stream
+  // Connect live SSE telemetry stream only when live FastAPI backend is reachable
   useEffect(() => {
+    if (!health || health.db_backend === "snapshot") return undefined;
     const es = new EventSource("/api/telemetry/stream");
     es.onmessage = (msg) => {
       try {
@@ -66,7 +67,7 @@ export default function App() {
       }
     };
     return () => es.close();
-  }, []);
+  }, [health?.db_backend]);
 
   // Light refresh of overview KPIs whenever several live events arrive
   useEffect(() => {
